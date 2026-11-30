@@ -37,31 +37,39 @@
   canvas { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); cursor: pointer; max-width: 100%; }
   .hidden { display: none !important; }
   .hint { color: #666; font-size: 14px; }
+  #langBar { display: flex; gap: 6px; }
+  #langBar button { margin: 0; padding: 6px 12px; font-size: 14px; background: #e5e7eb; color: #222; }
+  #langBar button.on { background: #2d6a4f; color: #fff; }
 </style>
 </head>
 <body>
-<h1>Jwèt Bwat</h1>
+<div id="langBar">
+  <button data-lang="ht">Kreyòl</button>
+  <button data-lang="en">English</button>
+  <button data-lang="fr">Français</button>
+</div>
+<h1 data-i18n="title">Jwèt Bwat</h1>
 
 <!-- Ekran kòmansman -->
 <div id="setup" class="panel">
-  <p>Antre non chak jwè epi chwazi koulè yo. Premye moun ki fè <b>20 bwat</b> genyen.</p>
+  <p data-i18n-html="intro"></p>
   <div class="row">
-    <label>Mòd</label>
-    <span><input type="radio" name="mode" value="2p" id="mode2p" checked> <label for="mode2p" style="width:auto;font-weight:400">2 moun</label></span>
-    <span style="margin-left:14px"><input type="radio" name="mode" value="bot" id="modeBot"> <label for="modeBot" style="width:auto;font-weight:400">Kont robot 🤖</label></span>
+    <label data-i18n="mode"></label>
+    <span><input type="radio" name="mode" value="2p" id="mode2p" checked> <label for="mode2p" style="width:auto;font-weight:400" data-i18n="twoP"></label></span>
+    <span style="margin-left:14px"><input type="radio" name="mode" value="bot" id="modeBot"> <label for="modeBot" style="width:auto;font-weight:400" data-i18n="vsBot"></label></span>
   </div>
   <div class="row">
-    <label>Jwè 1</label>
+    <label data-i18n="p1"></label>
     <input type="text" id="name1" value="Jan" maxlength="15">
     <input type="color" id="color1" value="#2563eb">
   </div>
   <div class="row">
-    <label>Jwè 2</label>
+    <label data-i18n="p2"></label>
     <input type="text" id="name2" value="Mari" maxlength="15">
     <input type="color" id="color2" value="#dc2626">
   </div>
-  <button id="startBtn">Kòmanse jwèt la</button>
-  <p class="hint">Klike ant 2 pwen pou trase yon tre. Si ou fèmen yon bwat, premye lèt non ou ap parèt ladan l, epi ou jwe ankò.</p>
+  <button id="startBtn" data-i18n="start"></button>
+  <p class="hint" data-i18n="hint"></p>
 </div>
 
 <!-- Ekran jwèt -->
@@ -73,13 +81,92 @@
   <div id="status"></div>
   <canvas id="board"></canvas>
   <div>
-    <button id="restartBtn">Rekòmanse</button>
-    <button id="newBtn" style="background:#6b7280">Chanje jwè</button>
+    <button id="restartBtn" data-i18n="restart"></button>
+    <button id="newBtn" style="background:#6b7280" data-i18n="change"></button>
+    <button id="quitBtn" style="background:#b91c1c" data-i18n="quit"></button>
   </div>
 </div>
 
+<!-- Ekran lè w kite -->
+<div id="bye" class="panel hidden" style="text-align:center">
+  <h2 data-i18n="byeTitle"></h2>
+  <p id="byeScore"></p>
+  <p class="hint" data-i18n="byeHint"></p>
+  <button id="againBtn" data-i18n="again"></button>
+</div>
+
 <script>
-const N = 7;            // 7 x 7 = 49 bwat
+// ---------- TRADIKSYON / TRANSLATIONS / TRADUCTIONS ----------
+const T = {
+  ht: {
+    title: 'Jwèt Bwat',
+    intro: 'Antre non chak jwè epi chwazi koulè yo. Premye moun ki fè <b>20 bwat</b> genyen.',
+    mode: 'Mòd', twoP: '2 moun', vsBot: 'Kont robot 🤖',
+    p1: 'Jwè 1', p2: 'Jwè 2', start: 'Kòmanse jwèt la',
+    hint: 'Klike ant 2 pwen pou trase yon tre. Si ou fèmen yon bwat, premye lèt non ou ap parèt ladan l, epi ou jwe ankò.',
+    restart: 'Rekòmanse', change: 'Chanje jwè', quit: 'Kite jwèt la',
+    byeTitle: 'Mèsi paske w te jwe! 👋', byeHint: 'Ou ka fèmen paj la kounye a.', again: 'Jwe ankò',
+    turn: n => `Se tou ${n} pou l jwe`,
+    thinking: n => `${n} ap reflechi... 🤖`,
+    again2: (n, k) => `${n} fèmen ${k} bwat, li jwe ankò! — `,
+    wins: n => `🎉 ${n} genyen pati a!`, draw: 'Match nil!',
+    confirmQuit: 'Ou sèten ou vle kite jwèt la?', boxes: 'bwat',
+    defName2: 'Mari',
+  },
+  en: {
+    title: 'Box Game',
+    intro: 'Enter each player\'s name and pick their color. The first player to make <b>20 boxes</b> wins.',
+    mode: 'Mode', twoP: '2 players', vsBot: 'Vs. robot 🤖',
+    p1: 'Player 1', p2: 'Player 2', start: 'Start game',
+    hint: 'Click between 2 dots to draw a line. If you close a box, the first letter of your name appears in it and you play again.',
+    restart: 'Restart', change: 'Change players', quit: 'Quit game',
+    byeTitle: 'Thanks for playing! 👋', byeHint: 'You can close the page now.', again: 'Play again',
+    turn: n => `${n}'s turn`,
+    thinking: n => `${n} is thinking... 🤖`,
+    again2: (n, k) => `${n} closed ${k} box${k > 1 ? 'es' : ''} and plays again! — `,
+    wins: n => `🎉 ${n} wins the game!`, draw: 'It\'s a draw!',
+    confirmQuit: 'Are you sure you want to quit the game?', boxes: 'boxes',
+    defName2: 'Mary',
+  },
+  fr: {
+    title: 'Jeu des Boîtes',
+    intro: 'Entrez le nom de chaque joueur et choisissez leur couleur. Le premier à faire <b>20 boîtes</b> gagne.',
+    mode: 'Mode', twoP: '2 joueurs', vsBot: 'Contre le robot 🤖',
+    p1: 'Joueur 1', p2: 'Joueur 2', start: 'Commencer la partie',
+    hint: 'Cliquez entre 2 points pour tracer un trait. Si vous fermez une boîte, la première lettre de votre nom y apparaît et vous rejouez.',
+    restart: 'Recommencer', change: 'Changer de joueurs', quit: 'Quitter le jeu',
+    byeTitle: 'Merci d\'avoir joué ! 👋', byeHint: 'Vous pouvez fermer la page maintenant.', again: 'Rejouer',
+    turn: n => `C'est au tour de ${n}`,
+    thinking: n => `${n} réfléchit... 🤖`,
+    again2: (n, k) => `${n} a fermé ${k} boîte${k > 1 ? 's' : ''} et rejoue ! — `,
+    wins: n => `🎉 ${n} gagne la partie !`, draw: 'Match nul !',
+    confirmQuit: 'Voulez-vous vraiment quitter le jeu ?', boxes: 'boîtes',
+    defName2: 'Marie',
+  },
+};
+let lang = 'ht';
+try { lang = localStorage.getItem('bwat-lang') || 'ht'; } catch (e) {}
+if (!T[lang]) lang = 'ht';
+function t(key) { return T[lang][key]; }
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll('[data-i18n-html]').forEach(el => el.innerHTML = t(el.dataset.i18nHtml));
+  document.querySelectorAll('#langBar button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  // chanje non default jwè 2 si moun nan pa t chanje l
+  const n2 = document.getElementById('name2');
+  if (!n2.disabled && Object.values(T).some(x => x.defName2 === n2.value)) n2.value = t('defName2');
+  if (players) updateUI();
+}
+document.querySelectorAll('#langBar button').forEach(b => b.onclick = () => {
+  lang = b.dataset.lang;
+  try { localStorage.setItem('bwat-lang', lang); } catch (e) {}
+  applyLang();
+});
+
+const N = 7;           // 7 x 7 = 49 bwat
 const WIN = 20;         // kantite bwat pou genyen
 const GAP = 70;         // distans ant pwen yo
 const PAD = 30;
@@ -100,7 +187,7 @@ function initGame() {
   v = Array.from({length: N}, () => Array(N + 1).fill(-1));   // tre vètikal
   boxes = Array.from({length: N}, () => Array(N).fill(-1));
   players.forEach(p => p.score = 0);
-  turn = 0; hover = null; over = false; lastMove = null; note = '';
+  turn = 0; hover = null; over = false; lastMove = null; note = null;
   updateUI(); draw();
 }
 
@@ -201,9 +288,7 @@ function play(e) {
   } else if (made === 0) {
     turn = 1 - turn;   // pa fè bwat: se tou lòt moun nan
   }
-  note = made > 0 && !over
-    ? `${esc(players[turn].name)} fèmen ${made} bwat, li jwe ankò! — `
-    : '';
+  note = made > 0 && !over ? made : null;
   hover = null;
   updateUI(); draw();
   clearTimeout(botTimer);
@@ -272,15 +357,15 @@ function updateUI() {
   if (over) {
     const w = players[0].score === players[1].score ? null
             : players[0].score > players[1].score ? players[0] : players[1];
-    st.innerHTML = w ? `🎉 <span style="color:${w.color}">${esc(w.name)}</span> genyen pati a!`
-                     : 'Match nil!';
+    st.innerHTML = w ? T[lang].wins(colored(w)) : t('draw');
   } else {
     const p = players[turn];
-    st.innerHTML = note + (p.bot ? `<span style="color:${p.color}">Robot</span> ap reflechi... 🤖`
-                         : `Se tou <span style="color:${p.color}">${esc(p.name)}</span> pou l jwe`);
+    st.innerHTML = (note ? T[lang].again2(colored(p), note) : '') +
+                   (p.bot ? T[lang].thinking(colored(p)) : T[lang].turn(colored(p)));
   }
 }
 
+function colored(p) { return `<span style="color:${p.color}">${esc(p.name)}</span>`; }
 function esc(s) { return s.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
 
 canvas.addEventListener('mousemove', e => {
@@ -296,9 +381,9 @@ canvas.addEventListener('click', e => {
 });
 
 document.getElementById('startBtn').onclick = () => {
-  const n1 = document.getElementById('name1').value.trim() || 'Jwè 1';
+  const n1 = document.getElementById('name1').value.trim() || t('p1');
   const vsBot = document.getElementById('modeBot').checked;
-  const n2 = vsBot ? 'Robot' : (document.getElementById('name2').value.trim() || 'Jwè 2');
+  const n2 = vsBot ? 'Robot' : (document.getElementById('name2').value.trim() || t('p2'));
   const c1 = document.getElementById('color1').value;
   const c2 = document.getElementById('color2').value;
   players = [
@@ -314,13 +399,29 @@ document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => {
   const bot = document.getElementById('modeBot').checked;
   const n2 = document.getElementById('name2');
   n2.disabled = bot;
-  n2.value = bot ? 'Robot' : 'Mari';
+  n2.value = bot ? 'Robot' : t('defName2');
 });
+document.getElementById('quitBtn').onclick = () => {
+  if (!confirm(t('confirmQuit'))) return;
+  clearTimeout(botTimer);
+  over = true;
+  document.getElementById('byeScore').innerHTML = players.map(p =>
+    `<b>${colored(p)}</b>: ${p.score} ${t('boxes')}`).join(' &nbsp;—&nbsp; ');
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('bye').classList.remove('hidden');
+  window.close();   // fèmen paj la si navigatè a pèmèt sa
+};
+document.getElementById('againBtn').onclick = () => {
+  document.getElementById('bye').classList.add('hidden');
+  document.getElementById('setup').classList.remove('hidden');
+};
 document.getElementById('newBtn').onclick = () => {
   clearTimeout(botTimer);
   document.getElementById('game').classList.add('hidden');
   document.getElementById('setup').classList.remove('hidden');
 };
+
+applyLang();
 </script>
 </body>
 </html>
