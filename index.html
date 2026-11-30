@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jwèt Bwat</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", Arial, sans-serif;
+    background: #f4f1ea; color: #222;
+    display: flex; flex-direction: column; align-items: center; padding: 16px;
+  }
+  h1 { margin: 8px 0 12px; }
+  .panel {
+    background: #fff; border-radius: 12px; padding: 20px 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.08); max-width: 520px; width: 100%;
+  }
+  .row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+  .row label { width: 80px; font-weight: 600; }
+  .row input[type=text] { flex: 1; padding: 8px 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; }
+  .row input[type=color] { width: 48px; height: 38px; border: none; background: none; cursor: pointer; }
+  button {
+    font-size: 17px; padding: 10px 20px; border: none; border-radius: 8px;
+    background: #2d6a4f; color: #fff; cursor: pointer; margin-top: 10px;
+  }
+  button:hover { background: #1b4332; }
+  #scoreboard { display: flex; gap: 16px; margin-bottom: 12px; }
+  .player {
+    padding: 10px 18px; border-radius: 10px; background: #fff; min-width: 160px; text-align: center;
+    border: 3px solid transparent; box-shadow: 0 2px 6px rgba(0,0,0,.06);
+  }
+  .player.active { transform: scale(1.05); }
+  .player .name { font-weight: 700; font-size: 18px; }
+  .player .score { font-size: 28px; font-weight: 800; }
+  #status { font-size: 18px; margin-bottom: 10px; min-height: 26px; font-weight: 600; }
+  canvas { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); cursor: pointer; max-width: 100%; }
+  .hidden { display: none !important; }
+  .hint { color: #666; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Jwèt Bwat</h1>
+
+<!-- Ekran kòmansman -->
+<div id="setup" class="panel">
+  <p>Antre non chak jwè epi chwazi koulè yo. Premye moun ki fè <b>20 bwat</b> genyen.</p>
+  <div class="row">
+    <label>Mòd</label>
+    <span><input type="radio" name="mode" value="2p" id="mode2p" checked> <label for="mode2p" style="width:auto;font-weight:400">2 moun</label></span>
+    <span style="margin-left:14px"><input type="radio" name="mode" value="bot" id="modeBot"> <label for="modeBot" style="width:auto;font-weight:400">Kont robot 🤖</label></span>
+  </div>
+  <div class="row">
+    <label>Jwè 1</label>
+    <input type="text" id="name1" value="Jan" maxlength="15">
+    <input type="color" id="color1" value="#2563eb">
+  </div>
+  <div class="row">
+    <label>Jwè 2</label>
+    <input type="text" id="name2" value="Mari" maxlength="15">
+    <input type="color" id="color2" value="#dc2626">
+  </div>
+  <button id="startBtn">Kòmanse jwèt la</button>
+  <p class="hint">Klike ant 2 pwen pou trase yon tre. Si ou fèmen yon bwat, premye lèt non ou ap parèt ladan l, epi ou jwe ankò.</p>
+</div>
+
+<!-- Ekran jwèt -->
+<div id="game" class="hidden" style="display:flex;flex-direction:column;align-items:center;">
+  <div id="scoreboard">
+    <div class="player" id="p0"><div class="name"></div><div class="score">0</div></div>
+    <div class="player" id="p1"><div class="name"></div><div class="score">0</div></div>
+  </div>
+  <div id="status"></div>
+  <canvas id="board"></canvas>
+  <div>
+    <button id="restartBtn">Rekòmanse</button>
+    <button id="newBtn" style="background:#6b7280">Chanje jwè</button>
+  </div>
+</div>
+
+<script>
+const N = 7;            // 7 x 7 = 49 bwat
+const WIN = 20;         // kantite bwat pou genyen
+const GAP = 70;         // distans ant pwen yo
+const PAD = 30;
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+canvas.width = canvas.height = PAD * 2 + GAP * N;
+
+let players, h, v, boxes, turn, hover, over, botTimer;
+
+function initGame() {
+  clearTimeout(botTimer);
+  h = Array.from({length: N + 1}, () => Array(N).fill(-1));   // tre orizontal
+  v = Array.from({length: N}, () => Array(N + 1).fill(-1));   // tre vètikal
+  boxes = Array.from({length: N}, () => Array(N).fill(-1));
+  players.forEach(p => p.score = 0);
+  turn = 0; hover = null; over = false;
+  updateUI(); draw();
+}
+
+function tint(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  // bwat yo
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const o = boxes[r][c];
+    if (o < 0) continue;
+    const x = PAD + c * GAP, y = PAD + r * GAP;
+    ctx.fillStyle = tint(players[o].color, 0.25);
+    ctx.fillRect(x, y, GAP, GAP);
+    ctx.fillStyle = players[o].color;
+    ctx.font = 'bold 36px Segoe UI, Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(players[o].letter, x + GAP / 2, y + GAP / 2 + 2);
+  }
+  // tre pase sou (preview)
+  if (hover && !over) drawLine(hover, tint(players[turn].color, 0.35));
+  // tre yo
+  for (let r = 0; r <= N; r++) for (let c = 0; c < N; c++)
+    if (h[r][c] >= 0) drawLine({t: 'h', r, c}, players[h[r][c]].color);
+  for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++)
+    if (v[r][c] >= 0) drawLine({t: 'v', r, c}, players[v[r][c]].color);
+  // pwen yo
+  ctx.fillStyle = '#333';
+  for (let r = 0; r <= N; r++) for (let c = 0; c <= N; c++) {
+    ctx.beginPath();
+    ctx.arc(PAD + c * GAP, PAD + r * GAP, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawLine(e, color) {
+  const x = PAD + e.c * GAP, y = PAD + e.r * GAP;
+  ctx.strokeStyle = color; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  if (e.t === 'h') ctx.lineTo(x + GAP, y); else ctx.lineTo(x, y + GAP);
+  ctx.stroke();
+}
+
+// Jwenn tre ki pi pre sourit la
+function edgeAt(evt) {
+  const rect = canvas.getBoundingClientRect();
+  const scale = canvas.width / rect.width;
+  const x = (evt.clientX - rect.left) * scale - PAD;
+  const y = (evt.clientY - rect.top) * scale - PAD;
+  const gx = x / GAP, gy = y / GAP;
+  let best = null, bestD = 0.3;
+  // orizontal
+  const hr = Math.round(gy), hc = Math.floor(gx);
+  if (hr >= 0 && hr <= N && hc >= 0 && hc < N) {
+    const d = Math.abs(gy - hr);
+    if (d < bestD) { bestD = d; best = {t: 'h', r: hr, c: hc}; }
+  }
+  // vètikal
+  const vc = Math.round(gx), vr = Math.floor(gy);
+  if (vc >= 0 && vc <= N && vr >= 0 && vr < N) {
+    const d = Math.abs(gx - vc);
+    if (d < bestD) { bestD = d; best = {t: 'v', r: vr, c: vc}; }
+  }
+  if (best && taken(best)) return null;
+  return best;
+}
+
+function taken(e) { return e.t === 'h' ? h[e.r][e.c] >= 0 : v[e.r][e.c] >= 0; }
+
+function boxDone(r, c) {
+  return h[r][c] >= 0 && h[r + 1][c] >= 0 && v[r][c] >= 0 && v[r][c + 1] >= 0;
+}
+
+function play(e) {
+  if (e.t === 'h') h[e.r][e.c] = turn; else v[e.r][e.c] = turn;
+  // ki bwat ki ka fèmen ak tre sa a
+  const cand = e.t === 'h' ? [[e.r - 1, e.c], [e.r, e.c]] : [[e.r, e.c - 1], [e.r, e.c]];
+  let made = 0;
+  for (const [r, c] of cand) {
+    if (r >= 0 && r < N && c >= 0 && c < N && boxes[r][c] < 0 && boxDone(r, c)) {
+      boxes[r][c] = turn; players[turn].score++; made++;
+    }
+  }
+  if (players[turn].score >= WIN) {
+    over = true;
+  } else if (players[0].score + players[1].score === N * N) {
+    over = true;
+  } else if (made === 0) {
+    turn = 1 - turn;   // pa fè bwat: se tou lòt moun nan
+  }
+  hover = null;
+  updateUI(); draw();
+  if (!over && players[turn].bot) botTimer = setTimeout(() => play(robotPick()), 600);
+}
+
+// ---------- ROBOT ----------
+function sides(H, V, r, c) {
+  return (H[r][c] >= 0) + (H[r + 1][c] >= 0) + (V[r][c] >= 0) + (V[r][c + 1] >= 0);
+}
+function adjBoxes(e) {
+  const cand = e.t === 'h' ? [[e.r - 1, e.c], [e.r, e.c]] : [[e.r, e.c - 1], [e.r, e.c]];
+  return cand.filter(([r, c]) => r >= 0 && r < N && c >= 0 && c < N);
+}
+function freeEdges(H, V) {
+  const list = [];
+  for (let r = 0; r <= N; r++) for (let c = 0; c < N; c++) if (H[r][c] < 0) list.push({t: 'h', r, c});
+  for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++) if (V[r][c] < 0) list.push({t: 'v', r, c});
+  return list;
+}
+function setEdge(H, V, e) { if (e.t === 'h') H[e.r][e.c] = 9; else V[e.r][e.c] = 9; }
+function pickRandom(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+// Konbyen bwat lòt jwè a ka pran si robot la jwe tre sa a
+function boxesGiven(e) {
+  const H = h.map(x => x.slice()), V = v.map(x => x.slice());
+  setEdge(H, V, e);
+  let count = 0, found = true;
+  while (found) {
+    found = false;
+    for (const f of freeEdges(H, V)) {
+      const n = adjBoxes(f).filter(([r, c]) => sides(H, V, r, c) === 3).length;
+      if (n > 0) { setEdge(H, V, f); count += n; found = true; break; }
+    }
+  }
+  return count;
+}
+
+function robotPick() {
+  const edges = freeEdges(h, v);
+  // 1. Fèmen yon bwat si li kapab
+  const take = edges.filter(e => adjBoxes(e).some(([r, c]) => sides(h, v, r, c) === 3));
+  if (take.length) return pickRandom(take);
+  // 2. Jwe yon tre ki pa bay lòt moun nan bwat
+  const safe = edges.filter(e => adjBoxes(e).every(([r, c]) => sides(h, v, r, c) < 2));
+  if (safe.length) return pickRandom(safe);
+  // 3. Sinon, bay pi piti kantite bwat posib
+  let best = [], min = Infinity;
+  for (const e of edges) {
+    const g = boxesGiven(e);
+    if (g < min) { min = g; best = [e]; } else if (g === min) best.push(e);
+  }
+  return pickRandom(best);
+}
+
+function updateUI() {
+  players.forEach((p, i) => {
+    const el = document.getElementById('p' + i);
+    el.querySelector('.name').textContent = p.name;
+    el.querySelector('.name').style.color = p.color;
+    el.querySelector('.score').textContent = p.score;
+    el.style.borderColor = (!over && turn === i) ? p.color : 'transparent';
+    el.classList.toggle('active', !over && turn === i);
+  });
+  const st = document.getElementById('status');
+  if (over) {
+    const w = players[0].score === players[1].score ? null
+            : players[0].score > players[1].score ? players[0] : players[1];
+    st.innerHTML = w ? `🎉 <span style="color:${w.color}">${esc(w.name)}</span> genyen pati a!`
+                     : 'Match nil!';
+  } else {
+    const p = players[turn];
+    st.innerHTML = p.bot ? `<span style="color:${p.color}">Robot</span> ap reflechi... 🤖`
+                         : `Se tou <span style="color:${p.color}">${esc(p.name)}</span> pou l jwe`;
+  }
+}
+
+function esc(s) { return s.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
+
+canvas.addEventListener('mousemove', e => {
+  if (over || players[turn].bot) return;
+  const ed = edgeAt(e);
+  if (JSON.stringify(ed) !== JSON.stringify(hover)) { hover = ed; draw(); }
+});
+canvas.addEventListener('mouseleave', () => { hover = null; draw(); });
+canvas.addEventListener('click', e => {
+  if (over || players[turn].bot) return;
+  const ed = edgeAt(e);
+  if (ed) play(ed);
+});
+
+document.getElementById('startBtn').onclick = () => {
+  const n1 = document.getElementById('name1').value.trim() || 'Jwè 1';
+  const vsBot = document.getElementById('modeBot').checked;
+  const n2 = vsBot ? 'Robot' : (document.getElementById('name2').value.trim() || 'Jwè 2');
+  const c1 = document.getElementById('color1').value;
+  const c2 = document.getElementById('color2').value;
+  players = [
+    {name: n1, letter: n1[0].toUpperCase(), color: c1, score: 0},
+    {name: n2, letter: n2[0].toUpperCase(), color: c2, score: 0, bot: vsBot},
+  ];
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  initGame();
+};
+document.getElementById('restartBtn').onclick = initGame;
+document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => {
+  const bot = document.getElementById('modeBot').checked;
+  const n2 = document.getElementById('name2');
+  n2.disabled = bot;
+  n2.value = bot ? 'Robot' : 'Mari';
+});
+document.getElementById('newBtn').onclick = () => {
+  clearTimeout(botTimer);
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('setup').classList.remove('hidden');
+};
+</script>
+</body>
+</html>
