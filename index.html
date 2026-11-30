@@ -87,7 +87,12 @@ const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 canvas.width = canvas.height = PAD * 2 + GAP * N;
 
-let players, h, v, boxes, turn, hover, over, botTimer;
+let players, h, v, boxes, turn, hover, over, botTimer, lastMove, note, flashUntil = 0;
+
+function blink() {
+  draw();
+  if (Date.now() < flashUntil) requestAnimationFrame(blink);
+}
 
 function initGame() {
   clearTimeout(botTimer);
@@ -95,7 +100,7 @@ function initGame() {
   v = Array.from({length: N}, () => Array(N + 1).fill(-1));   // tre vètikal
   boxes = Array.from({length: N}, () => Array(N).fill(-1));
   players.forEach(p => p.score = 0);
-  turn = 0; hover = null; over = false;
+  turn = 0; hover = null; over = false; lastMove = null; note = '';
   updateUI(); draw();
 }
 
@@ -120,11 +125,13 @@ function draw() {
   }
   // tre pase sou (preview)
   if (hover && !over) drawLine(hover, tint(players[turn].color, 0.35));
-  // tre yo
+  // tre yo (dènye tre robot la kliyote pou w wè egzakteman ki kote l jwe)
+  const blinkOff = lastMove && Date.now() < flashUntil && Math.floor(Date.now() / 200) % 2 === 0;
+  const isLast = (t, r, c) => lastMove && lastMove.t === t && lastMove.r === r && lastMove.c === c;
   for (let r = 0; r <= N; r++) for (let c = 0; c < N; c++)
-    if (h[r][c] >= 0) drawLine({t: 'h', r, c}, players[h[r][c]].color);
+    if (h[r][c] >= 0 && !(blinkOff && isLast('h', r, c))) drawLine({t: 'h', r, c}, players[h[r][c]].color);
   for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++)
-    if (v[r][c] >= 0) drawLine({t: 'v', r, c}, players[v[r][c]].color);
+    if (v[r][c] >= 0 && !(blinkOff && isLast('v', r, c))) drawLine({t: 'v', r, c}, players[v[r][c]].color);
   // pwen yo
   ctx.fillStyle = '#333';
   for (let r = 0; r <= N; r++) for (let c = 0; c <= N; c++) {
@@ -134,9 +141,9 @@ function draw() {
   }
 }
 
-function drawLine(e, color) {
+function drawLine(e, color, width = 7) {
   const x = PAD + e.c * GAP, y = PAD + e.r * GAP;
-  ctx.strokeStyle = color; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(x, y);
   if (e.t === 'h') ctx.lineTo(x + GAP, y); else ctx.lineTo(x, y + GAP);
@@ -174,7 +181,11 @@ function boxDone(r, c) {
 }
 
 function play(e) {
+  if (!e || over || taken(e)) return;   // pyès moun pa ka jwe sou yon tre ki deja la
   if (e.t === 'h') h[e.r][e.c] = turn; else v[e.r][e.c] = turn;
+  lastMove = e;
+  if (players[turn].bot) { flashUntil = Date.now() + 1000; requestAnimationFrame(blink); }
+  else flashUntil = 0;
   // ki bwat ki ka fèmen ak tre sa a
   const cand = e.t === 'h' ? [[e.r - 1, e.c], [e.r, e.c]] : [[e.r, e.c - 1], [e.r, e.c]];
   let made = 0;
@@ -190,9 +201,13 @@ function play(e) {
   } else if (made === 0) {
     turn = 1 - turn;   // pa fè bwat: se tou lòt moun nan
   }
+  note = made > 0 && !over
+    ? `${esc(players[turn].name)} fèmen ${made} bwat, li jwe ankò! — `
+    : '';
   hover = null;
   updateUI(); draw();
-  if (!over && players[turn].bot) botTimer = setTimeout(() => play(robotPick()), 600);
+  clearTimeout(botTimer);
+  if (!over && players[turn].bot) botTimer = setTimeout(() => play(robotPick()), 1300);
 }
 
 // ---------- ROBOT ----------
@@ -261,8 +276,8 @@ function updateUI() {
                      : 'Match nil!';
   } else {
     const p = players[turn];
-    st.innerHTML = p.bot ? `<span style="color:${p.color}">Robot</span> ap reflechi... 🤖`
-                         : `Se tou <span style="color:${p.color}">${esc(p.name)}</span> pou l jwe`;
+    st.innerHTML = note + (p.bot ? `<span style="color:${p.color}">Robot</span> ap reflechi... 🤖`
+                         : `Se tou <span style="color:${p.color}">${esc(p.name)}</span> pou l jwe`);
   }
 }
 
